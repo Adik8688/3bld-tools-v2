@@ -1,0 +1,77 @@
+{
+  "color_map": {
+    "G": "\u001b[32m",
+    "B": "\u001b[34m",
+    "R": "\u001b[31m",
+    "O": "\u001b[38;5;214m",
+    "Y": "\u001b[33m",
+    "W": "\u001b[37m"
+  },
+  "face_to_color_map": {
+    "U": "G",
+    "D": "B",
+    "F": "R",
+    "B": "O",
+    "L": "Y",
+    "R": "W"
+  },
+  "buffers": {
+    "edges": [
+        "UF", 
+        "UB",
+        "UR",
+        "UL",
+        "DF",
+        "DB",
+        "FR",
+        "FL",
+        "DR",
+        "DL"
+    ],
+    "corners": [
+      "UFR",
+      "UBL"
+    ]
+  },
+  "cycle_break_order": {
+    "edges": [
+      "UB",
+      "UR",
+      "UL",
+      "FL",
+      "FR",
+      "FD",
+      "BU",
+      "BR",
+      "BL",
+      "BD",
+      "LU",
+      "LF",
+      "LB",
+      "LD",
+      "RU",
+      "RF",
+      "RB",
+      "RD"
+    ],
+    
+    "corners": [
+      "UFR",
+      "UBR",
+      "UFL",
+      "UBL",
+      "FDR",
+      "FLD",
+      "RDB",
+      "LDB"
+    ]
+  },
+  "memo_swap": [
+    "UFR",
+    "UBR"
+  ],
+  "order" : "ECCE",
+  "flips_break": true,
+  "twists_break": true
+}
+  
