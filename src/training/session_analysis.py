@@ -44,6 +44,19 @@ def load_all_data() -> pd.DataFrame:
 # Session metrics
 # --------------------------------------------------
 
+def most_common_dnf(df_session: pd.DataFrame):
+    """Return the most frequent DNF reason (ties: first alphabetically)."""
+
+    reasons = df_session.loc[
+        df_session["is_dnf"] == 1, "dnf_reason"
+    ].dropna()
+
+    if reasons.empty:
+        return None
+
+    return reasons.mode().iloc[0]
+
+
 def calculate_prs(df_session: pd.DataFrame) -> dict:
     """Calculate mean PRs of the best 50% of solves by combined PR."""
 
@@ -78,6 +91,9 @@ def session_stats(df_session: pd.DataFrame) -> dict:
             "exec_pr": 0.0,
             "memo_pr": 0.0,
             "combined_pr": 0.0,
+            "memo_score": np.nan,
+            "exec_score": np.nan,
+            "most_common_dnf": None,
         }
 
     solved = df_session[df_session["is_dnf"] == 0]
@@ -87,6 +103,10 @@ def session_stats(df_session: pd.DataFrame) -> dict:
         "accuracy": len(solved) / count,
         "mean": solved["time_sec"].mean(),
         **calculate_prs(df_session),
+        # Averages over all solves that have a score, DNFs included
+        "memo_score": df_session["memo_score"].mean(),
+        "exec_score": df_session["exec_score"].mean(),
+        "most_common_dnf": most_common_dnf(df_session),
     }
 
 
@@ -114,6 +134,9 @@ def analyze_sessions() -> None:
         "exec_pr",
         "memo_pr",
         "combined_pr",
+        "memo_score",
+        "exec_score",
+        "most_common_dnf",
     ]
 
     out_df = pd.DataFrame(rows)

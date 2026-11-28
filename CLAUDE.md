@@ -33,6 +33,7 @@ Dependencies are pinned in `src/requirements.txt`, shared by the dev container (
 
 **`src/training/` — data pipeline.**
 - `preprocessing.py`: reads `src/input_data/csvs/*.csv` (`;`-separated), marks DNFs, dedupes by `md5(scramble + date)` against `entry_hash` in `outputs/csvs/all_data.csv`, runs the cube pipeline + memo model on only new rows, and appends per input file.
+- `comment_metrics.py`: parses the csTimer comment `memo_score,exec_score,dnf_reason` (scores 1-5) into columns of `all_data.csv`, keeping the raw `comment`. `dnf_reasons` in `config.json` restricts the reasons when non-empty. Rows are parsed once, at import. Sessions get average scores and `most_common_dnf`.
 - `session_analysis.py`: groups `all_data.csv` by date; computes accuracy, mean, and `exec_pr` / `memo_pr` / `combined_pr` (predicted/actual ratios averaged over the best half of successful solves, ranked by combined) into `outputs/session_stats.csv`.
 - `upload.py`: overwrites the `All_solves` and `Sessions` sheets with the two output CSVs.
 - `scramble_analysis.py` / `predictions.py`: thin wrappers around the pipeline and the pickled memo model.
