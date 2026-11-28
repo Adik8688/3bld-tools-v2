@@ -1,3 +1,7 @@
 src/input_data
 src/venv
 src/utils/creds.json
+venv/
+logs/
+__pycache__/
+src/outputs/
