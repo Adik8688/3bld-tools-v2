@@ -3,7 +3,7 @@ from google.oauth2.service_account import Credentials
 from pathlib import Path
 import pandas as pd
 
-SPREADSHEET_ID = "1JSbJndyccBsDMC3I9l29ZUW1Mlws8PX-aW3jGPl4D_M"
+SPREADSHEET_ID = "1bilyF29jmzRcIdai3eDh_DnUaGUtywb4JFs7iW55-K8"
 SERVICE_ACCOUNT_FILE = script_dir = Path(__file__).resolve().parent / 'creds.json'
 
 class GoogleSheetsUpdater:
@@ -27,7 +27,8 @@ class GoogleSheetsUpdater:
 
     def update_sheet(self, df, sheet_name):
         """
-        Updates a specific sheet in the Google Spreadsheet with DataFrame content.
+        Replaces the content of a sheet with a header row and the DataFrame rows.
+        The sheet is created if it does not exist.
 
         Args:
             df (pd.DataFrame): DataFrame containing the data to upload.
@@ -36,18 +37,27 @@ class GoogleSheetsUpdater:
 
         df = df.map(lambda x: x.strftime('%Y-%m-%d') if isinstance(x, pd.Timestamp) else x)
 
-        # Open the sheet
-        sheet = self.client.open_by_key(self.spreadsheet_id).worksheet(sheet_name)
+        # Missing values are not valid JSON, so send them as empty cells
+        df = df.astype(object).where(df.notna(), "")
+        data = [df.columns.tolist()] + df.values.tolist()
+        num_rows, num_cols = len(data), len(df.columns)
 
-        # Convert DataFrame to list format for Google Sheets
-        data = df.values.tolist()  # Ensure all data is string-compatible
+        spreadsheet = self.client.open_by_key(self.spreadsheet_id)
 
-        # Determine the range to update
-        num_rows, num_cols = df.shape
-        col_letter = chr(64 + num_cols)  # Convert column number to letter (e.g., 3 -> C)
-        update_range = f"A2:{col_letter}{num_rows + 1}"
+        try:
+            sheet = spreadsheet.worksheet(sheet_name)
+        except gspread.WorksheetNotFound:
+            sheet = spreadsheet.add_worksheet(sheet_name, rows=num_rows, cols=num_cols)
 
-        # Update only the necessary range
-        sheet.update(update_range, data)
+        # Grow the grid if needed; writing outside it is an error
+        if sheet.row_count < num_rows or sheet.col_count < num_cols:
+            sheet.resize(
+                rows=max(sheet.row_count, num_rows),
+                cols=max(sheet.col_count, num_cols),
+            )
+
+        # Remove old values (formatting is kept) so no stale rows remain
+        sheet.clear()
+        sheet.update(data, "A1")
 
         print(f"Updated {sheet_name} successfully!")

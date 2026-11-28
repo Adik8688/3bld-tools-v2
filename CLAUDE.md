@@ -11,8 +11,9 @@ Python tools for analysing 3BLD (blindfolded Rubik's cube) practice. Raw csTimer
 All imports are absolute from `src.` (e.g. `from src.cube_utils.Pipeline import CubePipeline`), so run from the **repo root**, as modules:
 
 ```bash
-python -m src.app                                   # full pipeline: preprocess CSVs, then session stats
+python -m src.app                                   # full pipeline: preprocess CSVs, session stats, Google Sheets upload
 python -m src.training.preprocessing                # only enrich new rows into outputs/csvs/all_data.csv
+python -m src.training.upload              # only push both outputs to Google Sheets
 python -m src.training.session_analysis             # only rebuild outputs/session_stats.csv
 python -m src.training.analyze_scramble "R U R' ..."  # print cube, reconstruction and props for one scramble
 ```
@@ -32,7 +33,8 @@ Dependencies are pinned in `src/requirements.txt`, shared by the dev container (
 
 **`src/training/` — data pipeline.**
 - `preprocessing.py`: reads `src/input_data/csvs/*.csv` (`;`-separated), marks DNFs, dedupes by `md5(scramble + date)` against `entry_hash` in `outputs/csvs/all_data.csv`, runs the cube pipeline + memo model on only new rows, and appends per input file.
-- `session_analysis.py`: groups `all_data.csv` by date; computes accuracy, mean, and a "combined PR" (mean of predicted/actual ratios over the best half of successful solves), scaled to 1–10 into `outputs/session_stats.csv`.
+- `session_analysis.py`: groups `all_data.csv` by date; computes accuracy, mean, and `exec_pr` / `memo_pr` / `combined_pr` (predicted/actual ratios averaged over the best half of successful solves, ranked by combined) into `outputs/session_stats.csv`.
+- `upload.py`: overwrites the `All_solves` and `Sessions` sheets with the two output CSVs.
 - `scramble_analysis.py` / `predictions.py`: thin wrappers around the pipeline and the pickled memo model.
 
 **`src/utils/sheets_updater.py`** uploads a DataFrame to a Google Sheet via a service account in `src/utils/creds.json` (gitignored — never commit or print it).
