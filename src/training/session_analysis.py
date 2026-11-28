@@ -44,25 +44,25 @@ def load_all_data() -> pd.DataFrame:
 # Session metrics
 # --------------------------------------------------
 
-def calculate_combined_pr(df_session: pd.DataFrame) -> float:
-    """Calculate the mean combined PR of the best 50% of solves."""
+def calculate_prs(df_session: pd.DataFrame) -> dict:
+    """Calculate mean PRs of the best 50% of solves by combined PR."""
 
     count = len(df_session)
     required = max(1, int(count * 0.5))
+    columns = ["exec_pr", "memo_pr", "combined_pr"]
 
     solved = df_session[df_session["is_dnf"] == 0].copy()
 
     if len(solved) < required:
-        return 0.0
+        return dict.fromkeys(columns, 0.0)
 
     solved["combined_pr"] = (
         solved["memo_pr"] + solved["exec_pr"]
     ) / 2
 
-    return solved.nlargest(
-        required,
-        "combined_pr",
-    )["combined_pr"].mean()
+    best = solved.nlargest(required, "combined_pr")
+
+    return best[columns].mean().to_dict()
 
 
 def session_stats(df_session: pd.DataFrame) -> dict:
@@ -75,6 +75,8 @@ def session_stats(df_session: pd.DataFrame) -> dict:
             "count": 0,
             "accuracy": 0.0,
             "mean": np.nan,
+            "exec_pr": 0.0,
+            "memo_pr": 0.0,
             "combined_pr": 0.0,
         }
 
@@ -84,36 +86,8 @@ def session_stats(df_session: pd.DataFrame) -> dict:
         "count": count,
         "accuracy": len(solved) / count,
         "mean": solved["time_sec"].mean(),
-        "combined_pr": calculate_combined_pr(df_session),
+        **calculate_prs(df_session),
     }
-
-
-# --------------------------------------------------
-# Performance scaling
-# --------------------------------------------------
-
-def scale_combined_pr(df: pd.DataFrame) -> pd.DataFrame:
-    """Scale combined PR scores to the 1-10 range.
-
-    Baseline: 1.0 -> 5
-    Best session: 10
-    """
-
-    df = df.copy()
-
-    p_max = df["combined_pr"].max()
-
-    if pd.isna(p_max) or p_max <= 1:
-        df["combined_pr_scaled"] = 5.0
-        return df
-
-    scaled = 5 + 5 * (
-        (df["combined_pr"] - 1) / (p_max - 1)
-    )
-
-    df["combined_pr_scaled"] = scaled.clip(1, 10)
-
-    return df
 
 
 # --------------------------------------------------
@@ -137,6 +111,8 @@ def analyze_sessions() -> None:
         "mean",
         "count",
         "accuracy",
+        "exec_pr",
+        "memo_pr",
         "combined_pr",
     ]
 
@@ -146,11 +122,7 @@ def analyze_sessions() -> None:
         print("No training sessions found.")
         return
 
-    out_df = scale_combined_pr(out_df)
-
-    out_df = out_df[
-        columns + ["combined_pr_scaled"]
-    ].sort_values("date")
+    out_df = out_df[columns].sort_values("date")
 
     # Round numeric columns
     numeric_columns = out_df.select_dtypes(
