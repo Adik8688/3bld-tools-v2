@@ -6,6 +6,7 @@ import pandas as pd
 
 from src.training.scramble_analysis import analyze_scramble_props
 from src.training.predictions import load_memo_model, predict_memo_batch
+from src.training.comment_metrics import COLUMNS as COMMENT_COLUMNS, add_comment_metrics
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -14,7 +15,7 @@ CSV_DIR = PROJECT_ROOT / "input_data" / "csvs"
 OUTPUT_DIR = PROJECT_ROOT / "outputs" / "csvs"
 OUTPUT_FILE = OUTPUT_DIR / "all_data.csv"
 
-INPUT_COLUMNS = ["Time", "Scramble", "Date", "P.1", "P.2"]
+INPUT_COLUMNS = ["Time", "Comment", "Scramble", "Date", "P.1", "P.2"]
 
 
 # --------------------------------------------------
@@ -35,6 +36,7 @@ def preprocess_raw_data(df: pd.DataFrame) -> pd.DataFrame:
     """Clean raw training data and calculate entry hashes."""
 
     df = df.rename(columns={
+        "Comment": "comment",
         "Scramble": "scramble",
         "Date": "date",
         "P.1": "memo_sec",
@@ -160,6 +162,34 @@ def enrich_with_predictions(
 # Output
 # --------------------------------------------------
 
+def add_missing_comment_columns(out_file: Path, csv_files: list) -> None:
+    """Upgrade a dataset created before comments were stored.
+
+    Comments of existing entries are filled in from the input CSVs.
+    """
+
+    if not out_file.exists():
+        return
+
+    # Read as text so that existing values are written back unchanged
+    df = pd.read_csv(out_file, sep=";", dtype=str, keep_default_na=False)
+
+    if set(COMMENT_COLUMNS) <= set(df.columns):
+        return
+
+    comments = {}
+
+    for csv_file in csv_files:
+        raw = preprocess_raw_data(load_csv(csv_file))
+        comments.update(zip(raw["entry_hash"], raw["comment"].fillna("")))
+
+    df["comment"] = df["entry_hash"].map(comments)
+    df = add_comment_metrics(df)
+
+    df.to_csv(out_file, sep=";", index=False)
+
+    print(f"Added comment columns to: {out_file}")
+
 def append_data(df: pd.DataFrame, out_file: Path) -> None:
     """Append processed entries to the historical dataset."""
 
@@ -201,6 +231,8 @@ def process_all_csvs() -> None:
     existing_hashes = load_existing_hashes(OUTPUT_FILE)
     csv_files = sorted(CSV_DIR.glob("*.csv"))
 
+    add_missing_comment_columns(OUTPUT_FILE, csv_files)
+
     if not csv_files:
         print("No input CSV files found.")
         return
@@ -226,6 +258,7 @@ def process_all_csvs() -> None:
         # Expensive operations only for new entries
         df_new = enrich_with_cube_properties(df_new)
         df_new = enrich_with_predictions(df_new, model)
+        df_new = add_comment_metrics(df_new)
 
         # Persist before moving to the next input file
         append_data(df_new, OUTPUT_FILE)

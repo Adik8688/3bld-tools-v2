@@ -34,7 +34,7 @@ $PendingFile = Join-Path $LogDir 'pipeline.pending'
 
 # csTimer name, optionally with the " (1)" suffix browsers add to duplicates
 $NamePattern = '^csTimerExport_(\d{8}_\d{6})( \(\d+\))?\.csv$'
-$RequiredColumns = 'Time', 'Scramble', 'Date', 'P.1', 'P.2'
+$RequiredColumns = 'Time', 'Comment', 'Scramble', 'Date', 'P.1', 'P.2'
 
 function Write-Log([string]$Message) {
     $line = '{0}  {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message

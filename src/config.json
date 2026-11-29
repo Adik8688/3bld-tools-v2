@@ -66,6 +66,7 @@
   "order" : "ECCE",
   "flips_break": true,
   "twists_break": true,
-  "parity_shift": true
+  "parity_shift": true,
+  "dnf_reasons": []
 }
   
