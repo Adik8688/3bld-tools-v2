@@ -67,6 +67,19 @@
   "flips_break": true,
   "twists_break": true,
   "parity_shift": true,
-  "dnf_reasons": []
+  "dnf_reasons": [
+    {"term": "exec - rozjechaned", "definition": "I've missed a move or more in the middle of alg execution"},
+    {"term": "exec - wrong alg", "definition": "I've used wrong algorithm (not inversion)"},
+    {"term": "exec - move", "definition": "I've added/missed exactly 1 move"},
+    {"term": "exec - overcomplicated", "definition": "I've overcomplicated my solution"},
+    {"term": "exec - inversion", "definition": "I've executed inversion of given case"},
+    {"term": "scramble - hard", "definition": "Scramble was very difficult"},
+    {"term": "scramble - hard buffer", "definition": "I've used buffer which is not trained well"},
+    {"term": "focus - distraction", "definition": "I was distracted"},
+    {"term": "memo - rogi", "definition": "My corners' memo was inaccurate/mistraced/guessed rather than memorised"},
+    {"term": "memo - audio", "definition": "I forgot/misspelled my audio edges"},
+    {"term": "memo - forgotten", "definition": "I forgot part of my memo"},
+    {"term": "memo - tracing", "definition": "I've mistraced something"}
+  ]
 }
   

@@ -6,7 +6,7 @@ import pandas as pd
 
 from src.training.scramble_analysis import analyze_scramble_props
 from src.training.predictions import load_memo_model, predict_memo_batch
-from src.training.comment_metrics import COLUMNS as COMMENT_COLUMNS, add_comment_metrics
+from src.training.comment_metrics import add_comment_metrics
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -162,33 +162,40 @@ def enrich_with_predictions(
 # Output
 # --------------------------------------------------
 
-def add_missing_comment_columns(out_file: Path, csv_files: list) -> None:
-    """Upgrade a dataset created before comments were stored.
+def refresh_comment_columns(out_file: Path, csv_files: list) -> None:
+    """Re-parse the comments of existing entries.
 
-    Comments of existing entries are filled in from the input CSVs.
+    This applies changes to the DNF terms and definitions to old entries.
+    In a dataset created before comments were stored, the comments are
+    first filled in from the input CSVs.
     """
 
     if not out_file.exists():
         return
 
-    # Read as text so that existing values are written back unchanged
-    df = pd.read_csv(out_file, sep=";", dtype=str, keep_default_na=False)
+    # Read as text so that other values are written back unchanged
+    old = pd.read_csv(out_file, sep=";", dtype=str, keep_default_na=False)
+    df = old.copy()
 
-    if set(COMMENT_COLUMNS) <= set(df.columns):
+    if "comment" not in df.columns:
+        comments = {}
+
+        for csv_file in csv_files:
+            raw = preprocess_raw_data(load_csv(csv_file))
+            comments.update(zip(raw["entry_hash"], raw["comment"].fillna("")))
+
+        df["comment"] = df["entry_hash"].map(comments)
+
+    df = add_comment_metrics(df, warn=False)
+    df = df.astype("string").fillna("")
+
+    if df.columns.equals(old.columns) and (df == old).all().all():
         return
-
-    comments = {}
-
-    for csv_file in csv_files:
-        raw = preprocess_raw_data(load_csv(csv_file))
-        comments.update(zip(raw["entry_hash"], raw["comment"].fillna("")))
-
-    df["comment"] = df["entry_hash"].map(comments)
-    df = add_comment_metrics(df)
 
     df.to_csv(out_file, sep=";", index=False)
 
-    print(f"Added comment columns to: {out_file}")
+    print(f"Updated comment columns in: {out_file}")
+
 
 def append_data(df: pd.DataFrame, out_file: Path) -> None:
     """Append processed entries to the historical dataset."""
@@ -231,7 +238,7 @@ def process_all_csvs() -> None:
     existing_hashes = load_existing_hashes(OUTPUT_FILE)
     csv_files = sorted(CSV_DIR.glob("*.csv"))
 
-    add_missing_comment_columns(OUTPUT_FILE, csv_files)
+    refresh_comment_columns(OUTPUT_FILE, csv_files)
 
     if not csv_files:
         print("No input CSV files found.")

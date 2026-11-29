@@ -10,7 +10,7 @@ def load_config():
     if config_dir:
         config_path = os.path.join(config_dir, config_filename)
         if os.path.exists(config_path):
-            with open(config_path, "r") as f:
+            with open(config_path, "r", encoding="utf-8") as f:
                 return json.load(f)
     
     # Option 2: Default to the current working directory (often the project root)
@@ -21,10 +21,10 @@ def load_config():
     )
 
     if os.path.exists(config_path):
-        with open(config_path, "r") as f:
+        with open(config_path, "r", encoding="utf-8") as f:
             return json.load(f)
         
     # Option 3: Fallback to the package's default configuration
     default_config_path = files("cube_utils").joinpath("default_config.json")
-    with open(default_config_path, "r") as f:
+    with open(default_config_path, "r", encoding="utf-8") as f:
         return json.load(f)
