@@ -40,7 +40,7 @@ Dependencies are pinned in `src/requirements.txt`, shared by the dev container (
 
 **`src/utils/sheets_updater.py`** uploads a DataFrame to a Google Sheet via a service account in `src/utils/creds.json` (gitignored — never commit or print it).
 
-**`watch_cstimer.ps1`** (repo root, Windows): polls Downloads for `csTimerExport_*.csv` files newer than any already imported, copies them to `src/input_data/csvs` and runs `python -m src.app` with the venv (`venv`, `.venv` or `src/venv`). It exits after successfully processing a new export. `-Install` adds it to the user's Startup folder; logs go to `logs/` (gitignored).
+**`watch_cstimer.ps1`** (repo root, Windows): polls Downloads for `csTimerExport_*.csv` files that appear after it starts, copies the latest one to `src/input_data/csvs` and runs `python -m src.app` with the venv (`venv`, `.venv` or `src/venv`). It exits after successfully processing a new export. `-Install` adds it to the user's Startup folder; logs go to `logs/` (gitignored).
 
 **Data:** `input_data/csvs` (current season) and `csvs_old_25` (2025 data, used for model training) are gitignored; `outputs/` mirrors that split.
 
