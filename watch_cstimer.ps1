@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     When a csTimerExport_YYYYMMDD_HHMMSS.csv appears after the watcher has
-    started, it is copied to src\input_data\csvs (only the latest one),
+    started, it is moved to src\input_data\csvs (only the latest one),
     then "python -m src.app" is run with the venv interpreter.
     The watcher exits once a new export has been processed successfully.
     Keep this script in the repository root.
@@ -29,7 +29,7 @@ $RepoRoot = $PSScriptRoot
 $InputDir = Join-Path $RepoRoot 'src\input_data\csvs'
 $LogDir = Join-Path $RepoRoot 'logs'
 $LogFile = Join-Path $LogDir 'watch_cstimer.log'
-# Exists while copied data still has to be processed successfully
+# Exists while imported data still has to be processed successfully
 $PendingFile = Join-Path $LogDir 'pipeline.pending'
 
 # csTimer name, optionally with the " (1)" suffix browsers add to duplicates
@@ -86,7 +86,7 @@ function Test-ExportColumns($File) {
     return -not ($RequiredColumns | Where-Object { $columns -notcontains $_ })
 }
 
-function Copy-NewExport {
+function Move-NewExport {
     $file = Get-NewExport
     if (-not $file -or -not (Test-FileReady $file)) { return }
 
@@ -104,10 +104,10 @@ function Copy-NewExport {
     try {
         # Mark first, so an interruption cannot lose the run
         New-Item -ItemType File -Path $PendingFile -Force -ErrorAction Stop | Out-Null
-        Copy-Item -LiteralPath $file.FullName -Destination $target -ErrorAction Stop
-        Write-Log "Copied $($file.Name)"
+        Move-Item -LiteralPath $file.FullName -Destination $target -ErrorAction Stop
+        Write-Log "Moved $($file.Name)"
     }
-    catch { Write-Log "Could not copy $($file.Name): $_" }
+    catch { Write-Log "Could not move $($file.Name): $_" }
 }
 
 function Invoke-Pipeline {
@@ -182,7 +182,7 @@ if (-not $owned) {
 
 $script:Rejected = New-Object 'System.Collections.Generic.HashSet[string]'
 $nextRun = Get-Date
-$newExport = $false   # an export was copied since the watcher started
+$newExport = $false   # an export was imported since the watcher started
 
 # Exports already in Downloads are ignored (except with -Once)
 $script:Existing = New-Object 'System.Collections.Generic.HashSet[string]'
@@ -194,7 +194,7 @@ try {
     Write-Log "Watching $DownloadsDir"
     while ($true) {
         $seen = (Get-ChildItem -LiteralPath $InputDir -File).Count
-        Copy-NewExport
+        Move-NewExport
         $added = (Get-ChildItem -LiteralPath $InputDir -File).Count -gt $seen
         if ($added) { $newExport = $true }
 
