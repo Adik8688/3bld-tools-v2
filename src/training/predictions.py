@@ -3,6 +3,7 @@ import pickle
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -14,7 +15,10 @@ MEMO_FEATURES = [
     "parity",
     "corners",
     "edges",
+    "total_algs",
+    "difficulty",
     "buffers",
+    "algs",
 ]
 
 
@@ -25,20 +29,10 @@ def load_memo_model():
         return pickle.load(f)
 
 
-def predict_memo(
-    model,
-    twists,
-    flips,
-    parity,
-    corners,
-    edges,
-    buffers,
-) -> float:
-    """Predict memo time for a single scramble."""
+def predict_memo(model, props: dict) -> float:
+    """Predict memo time for a single scramble from its properties."""
 
-    features = np.array([[
-        twists, flips, parity, corners, edges, buffers
-    ]])
+    features = pd.DataFrame([props])[MEMO_FEATURES]
 
     return float(model.predict(features)[0])
 
