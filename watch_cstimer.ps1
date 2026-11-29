@@ -3,7 +3,8 @@
     Watches the Downloads folder for csTimer CSV exports and runs the pipeline.
 
 .DESCRIPTION
-    A new csTimerExport_YYYYMMDD_HHMMSS.csv is copied to src\input_data\csvs,
+    When a csTimerExport_YYYYMMDD_HHMMSS.csv appears after the watcher has
+    started, it is copied to src\input_data\csvs (only the latest one),
     then "python -m src.app" is run with the venv interpreter.
     The watcher exits once a new export has been processed successfully.
     Keep this script in the repository root.
@@ -12,7 +13,7 @@
     .\watch_cstimer.ps1 -Install     # start automatically at every logon (and start now)
     .\watch_cstimer.ps1 -Uninstall   # remove from startup
     .\watch_cstimer.ps1              # run in this window (Ctrl+C to stop)
-    .\watch_cstimer.ps1 -Once        # check a single time and exit
+    .\watch_cstimer.ps1 -Once        # import the latest export already there and exit
 #>
 param(
     [string]$DownloadsDir = 'C:\Users\ADR\Downloads',
@@ -26,7 +27,6 @@ param(
 
 $RepoRoot = $PSScriptRoot
 $InputDir = Join-Path $RepoRoot 'src\input_data\csvs'
-$OldDir = Join-Path $RepoRoot 'src\input_data\csvs_old_25'
 $LogDir = Join-Path $RepoRoot 'logs'
 $LogFile = Join-Path $LogDir 'watch_cstimer.log'
 # Exists while copied data still has to be processed successfully
@@ -53,19 +53,17 @@ function Get-ExportStamp([string]$Name) {
     if ($Name -match $NamePattern) { return $Matches[1] }
 }
 
-# Only exports newer than everything already imported are picked up, so old
-# files lying around in Downloads are never pulled into the current data.
-function Get-NewExports {
-    $latest = Get-ChildItem -Path $InputDir, $OldDir -File -ErrorAction SilentlyContinue |
-        ForEach-Object { Get-ExportStamp $_.Name } |
-        Sort-Object | Select-Object -Last 1
-
+function Get-Exports {
     Get-ChildItem -Path $DownloadsDir -File -Filter 'csTimerExport_*.csv' -ErrorAction SilentlyContinue |
-        Where-Object {
-            $stamp = Get-ExportStamp $_.Name
-            $stamp -and ($stamp -gt "$latest")
-        } |
-        Sort-Object Name
+        Where-Object { Get-ExportStamp $_.Name }
+}
+
+# The latest of the exports that were not there when the watcher started
+function Get-NewExport {
+    Get-Exports |
+        Where-Object { -not $script:Existing.Contains($_.Name) } |
+        Sort-Object { Get-ExportStamp $_.Name } |
+        Select-Object -Last 1
 }
 
 # False while the browser is still writing the file
@@ -88,29 +86,28 @@ function Test-ExportColumns($File) {
     return -not ($RequiredColumns | Where-Object { $columns -notcontains $_ })
 }
 
-function Copy-NewExports {
-    foreach ($file in Get-NewExports) {
-        if (-not (Test-FileReady $file)) { continue }
+function Copy-NewExport {
+    $file = Get-NewExport
+    if (-not $file -or -not (Test-FileReady $file)) { return }
 
-        if (-not (Test-ExportColumns $file)) {
-            if ($script:Rejected.Add($file.FullName)) {
-                Write-Log "Skipped $($file.Name): missing columns ($($RequiredColumns -join ', '))"
-            }
-            continue
+    if (-not (Test-ExportColumns $file)) {
+        if ($script:Rejected.Add($file.FullName)) {
+            Write-Log "Skipped $($file.Name): missing columns ($($RequiredColumns -join ', '))"
         }
-
-        $name = "csTimerExport_$(Get-ExportStamp $file.Name).csv"
-        $target = Join-Path $InputDir $name
-        if (Test-Path -LiteralPath $target) { continue }
-
-        try {
-            # Mark first, so an interruption cannot lose the run
-            New-Item -ItemType File -Path $PendingFile -Force -ErrorAction Stop | Out-Null
-            Copy-Item -LiteralPath $file.FullName -Destination $target -ErrorAction Stop
-            Write-Log "Copied $($file.Name)"
-        }
-        catch { Write-Log "Could not copy $($file.Name): $_" }
+        return
     }
+
+    $name = "csTimerExport_$(Get-ExportStamp $file.Name).csv"
+    $target = Join-Path $InputDir $name
+    if (Test-Path -LiteralPath $target) { return }
+
+    try {
+        # Mark first, so an interruption cannot lose the run
+        New-Item -ItemType File -Path $PendingFile -Force -ErrorAction Stop | Out-Null
+        Copy-Item -LiteralPath $file.FullName -Destination $target -ErrorAction Stop
+        Write-Log "Copied $($file.Name)"
+    }
+    catch { Write-Log "Could not copy $($file.Name): $_" }
 }
 
 function Invoke-Pipeline {
@@ -187,11 +184,17 @@ $script:Rejected = New-Object 'System.Collections.Generic.HashSet[string]'
 $nextRun = Get-Date
 $newExport = $false   # an export was copied since the watcher started
 
+# Exports already in Downloads are ignored (except with -Once)
+$script:Existing = New-Object 'System.Collections.Generic.HashSet[string]'
+if (-not $Once) {
+    Get-Exports | ForEach-Object { [void]$script:Existing.Add($_.Name) }
+}
+
 try {
     Write-Log "Watching $DownloadsDir"
     while ($true) {
         $seen = (Get-ChildItem -LiteralPath $InputDir -File).Count
-        Copy-NewExports
+        Copy-NewExport
         $added = (Get-ChildItem -LiteralPath $InputDir -File).Count -gt $seen
         if ($added) { $newExport = $true }
 
