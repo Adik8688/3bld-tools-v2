@@ -58,16 +58,17 @@ def most_common_dnf(df_session: pd.DataFrame):
 
 
 def calculate_prs(df_session: pd.DataFrame) -> dict:
-    """Calculate mean PRs of the best 50% of solves by combined PR."""
+    """Calculate mean PRs and scores of the best 50% of solves by combined PR."""
 
     count = len(df_session)
     required = max(1, int(count * 0.5))
     columns = ["exec_pr", "memo_pr", "combined_pr"]
+    scores = ["memo_score", "exec_score"]
 
     solved = df_session[df_session["is_dnf"] == 0].copy()
 
     if len(solved) < required:
-        return dict.fromkeys(columns, 0.0)
+        return {**dict.fromkeys(columns, 0.0), **dict.fromkeys(scores, np.nan)}
 
     solved["combined_pr"] = (
         solved["memo_pr"] + solved["exec_pr"]
@@ -75,7 +76,11 @@ def calculate_prs(df_session: pd.DataFrame) -> dict:
 
     best = solved.nlargest(required, "combined_pr")
 
-    return best[columns].mean().to_dict()
+    # Scores are averaged over the same best half (solves without a score skipped)
+    return {
+        **best[columns].mean().to_dict(),
+        **best[scores].astype("Float64").mean().to_dict(),
+    }
 
 
 def session_stats(df_session: pd.DataFrame) -> dict:
@@ -103,9 +108,6 @@ def session_stats(df_session: pd.DataFrame) -> dict:
         "accuracy": len(solved) / count,
         "mean": solved["time_sec"].mean(),
         **calculate_prs(df_session),
-        # Averages over all solves that have a score, DNFs included
-        "memo_score": df_session["memo_score"].mean(),
-        "exec_score": df_session["exec_score"].mean(),
         "most_common_dnf": most_common_dnf(df_session),
     }
 
